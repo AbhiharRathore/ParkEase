@@ -1,0 +1,27 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Databases and generated files
+*.db
+*.sqlite3
+instance/
+exports/
+*.csv
+celerybeat-schedule*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Frontend
+node_modules/
+dist/
+
+# Local tool config
+.mcp.json
