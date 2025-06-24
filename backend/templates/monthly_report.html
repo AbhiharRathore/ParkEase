@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <body style="font-family: Arial, sans-serif; background: #f5f3ee; color: #1c1f22; padding: 24px">
+    <h2 style="text-transform: uppercase">Your parking in {{ month }}</h2>
+    <p>Hi {{ user.username }}, here is your summary.</p>
+    <p>
+      <strong>Bookings:</strong> {{ bookings|length }}<br />
+      <strong>Total spent:</strong> ₹{{ "%.2f"|format(total) }}<br />
+      <strong>Most used lot:</strong> {{ top_lot }}
+    </p>
+    <table cellpadding="6" style="border-collapse: collapse; border: 2px solid #1c1f22">
+      <tr style="background: #1c1f22; color: #ffffff">
+        <th align="left">Date (UTC)</th>
+        <th align="left">Lot</th>
+        <th align="left">Vehicle</th>
+        <th align="right">Cost</th>
+      </tr>
+      {% for b in bookings %}
+      <tr>
+        <td>{{ b.parked_at.strftime("%d %b, %H:%M") }}</td>
+        <td>{{ b.spot.lot.name }} · #{{ b.spot.number }}</td>
+        <td>{{ b.vehicle_number }}</td>
+        <td align="right">₹{{ b.cost }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </body>
+</html>
