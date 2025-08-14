@@ -1,0 +1,102 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { api } from '@/lib/api'
+import { notify } from '@/lib/notify'
+import type { Lot } from '@/lib/types'
+import BrowseLots from './BrowseLots'
+
+vi.mock('@/lib/api', async (original) => ({
+  ...(await original<typeof import('@/lib/api')>()),
+  api: vi.fn(),
+}))
+vi.mock('@/lib/notify', () => ({ notify: vi.fn() }))
+const apiMock = vi.mocked(api)
+
+const lot = (id: number, name: string, latitude: number | null = 12.97): Lot => ({
+  id,
+  name,
+  address: `${name} Road, Bengaluru`,
+  pincode: `56000${id}`,
+  price_per_hour: 45,
+  max_spots: 20,
+  free_spots: 5,
+  occupied_spots: 15,
+  latitude,
+  longitude: latitude === null ? null : 77.6,
+})
+
+function renderAt(path = '/lots') {
+  const router = createMemoryRouter([{ path: '/lots', element: <BrowseLots /> }], {
+    initialEntries: [path],
+  })
+  render(<RouterProvider router={router} />)
+  return router
+}
+
+beforeEach(() =>
+  apiMock.mockResolvedValue([
+    lot(1, 'City Centre'),
+    lot(2, 'Railway Station'),
+    lot(3, 'Market Square'),
+  ]),
+)
+afterEach(() => {
+  apiMock.mockReset()
+  vi.mocked(notify).mockReset()
+})
+
+test('search filters the lot list', async () => {
+  renderAt()
+  await screen.findByRole('button', { name: /market square/i })
+  await userEvent.type(screen.getByLabelText(/area, lot or pin code/i), 'market')
+  expect(screen.getAllByRole('button', { name: /road, bengaluru/i })).toHaveLength(1)
+})
+
+test('selecting a lot row updates the URL', async () => {
+  const router = renderAt()
+  await userEvent.click(await screen.findByRole('button', { name: /market square/i }))
+  await waitFor(() => expect(router.state.location.search).toContain('lot=3'))
+})
+
+test('denied location shows a message and keeps the order', async () => {
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    geolocation: { getCurrentPosition: (_ok: unknown, fail: () => void) => fail() },
+  })
+  renderAt()
+  await screen.findByRole('button', { name: /market square/i })
+  const before = screen
+    .getAllByRole('button', { name: /road, bengaluru/i })
+    .map((b) => b.textContent)
+  await userEvent.click(screen.getByRole('button', { name: /near me/i }))
+  expect(notify).toHaveBeenCalledWith('Location is off. Showing all lots.')
+  expect(
+    screen.getAllByRole('button', { name: /road, bengaluru/i }).map((b) => b.textContent),
+  ).toEqual(before)
+  vi.unstubAllGlobals()
+})
+
+test('lot without coordinates is still listed', async () => {
+  apiMock.mockResolvedValue([lot(1, 'City Centre'), lot(9, 'Old Lot', null)])
+  renderAt()
+  expect(await screen.findByRole('button', { name: /old lot/i })).toBeInTheDocument()
+})
+
+test('empty search result shows Clear search', async () => {
+  renderAt('/lots?q=xyz')
+  expect(await screen.findByText("No lots match 'xyz'")).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: /clear search/i }))
+  expect(await screen.findByRole('button', { name: /market square/i })).toBeInTheDocument()
+})
+
+test('full lots sort after lots with free bays', async () => {
+  const full = { ...lot(4, 'Market Square'), price_per_hour: 30, free_spots: 0, occupied_spots: 20 }
+  apiMock.mockResolvedValue([full, lot(1, 'City Centre')])
+  renderAt()
+  await screen.findByRole('button', { name: /market square/i })
+  const names = screen
+    .getAllByRole('button', { name: /road, bengaluru/i })
+    .map((b) => b.textContent)
+  expect(names[0]).toContain('City Centre')
+})
