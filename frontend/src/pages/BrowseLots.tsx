@@ -5,6 +5,7 @@ import ListState from '@/components/ListState'
 import BookDialog from '@/components/lots/BookDialog'
 import LotDetail from '@/components/lots/LotDetail'
 import LotList from '@/components/lots/LotList'
+import LotMap from '@/components/lots/LotMap'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
@@ -25,6 +26,8 @@ export default function BrowseLots() {
   const lots = useLoad(() => api<Lot[]>('/api/lots'), [])
   const [sort, setSort] = useState<Sort>('price')
   const [here, setHere] = useState<Point | null>(null)
+  const [hoveredId, setHoveredId] = useState<number | null>(null)
+  const [showMap, setShowMap] = useState(true)
   const [booking, setBooking] = useState(false)
   const q = params.get('q') ?? ''
   const selected = lots.data?.find((l) => l.id === Number(params.get('lot')))
@@ -37,7 +40,7 @@ export default function BrowseLots() {
     setParams(next, { replace: true })
   }
 
-  // Filter the rows and apply the selected ordering.
+  // One filtered list feeds both the rows and the map pins.
   const shown = useMemo(() => {
     const found = filterLots(lots.data ?? [], q)
     const rows = here
@@ -62,13 +65,21 @@ export default function BrowseLots() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl p-4 md:p-6">
-      <section>
+    <main className="flex flex-col md:grid md:h-[calc(100vh-4rem)] md:grid-cols-[2fr_3fr]">
+      <section className="overflow-y-auto p-4 md:border-r md:border-line md:p-6">
         <p className="font-mono text-xs tracking-[0.12em] text-ink-2 uppercase">Find parking</p>
         <div className="mb-4 flex items-center">
           <h1 className="font-display text-[32px] leading-none uppercase md:text-[48px]">
             Lots near you
           </h1>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="ml-auto md:hidden"
+            onClick={() => setShowMap(!showMap)}
+          >
+            {showMap ? 'List' : 'Map'}
+          </Button>
         </div>
         <div className="mb-2 flex items-end gap-2">
           <div className="flex-1">
@@ -103,6 +114,8 @@ export default function BrowseLots() {
           {shown.length ? (
             <LotList
               lots={shown}
+              hoveredId={hoveredId}
+              onHover={setHoveredId}
               onSelect={(id) => setParam('lot', String(id))}
             />
           ) : (
@@ -115,6 +128,18 @@ export default function BrowseLots() {
           )}
         </ListState>
       </section>
+
+      {showMap && (
+        <section className="order-first h-[40vh] md:order-none md:h-auto">
+          <LotMap
+            lots={shown}
+            hoveredId={hoveredId}
+            here={here}
+            onHover={setHoveredId}
+            onSelect={(id) => setParam('lot', String(id))}
+          />
+        </section>
+      )}
 
       {selected && (
         <>

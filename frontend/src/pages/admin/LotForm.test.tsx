@@ -9,6 +9,14 @@ vi.mock('@/lib/api', async (original) => ({
   ...(await original<typeof import('@/lib/api')>()),
   api: vi.fn(),
 }))
+// The real map needs a browser; this stand-in "clicks" a fixed point.
+vi.mock('@/components/lots/LocationPicker', () => ({
+  default: ({ onChange }: { onChange: (p: { lat: number; lng: number }) => void }) => (
+    <button type="button" onClick={() => onChange({ lat: 12.5, lng: 77.25 })}>
+      pick on map
+    </button>
+  ),
+}))
 const apiMock = vi.mocked(api)
 
 const lot: Lot = {
@@ -42,16 +50,13 @@ async function fillNew() {
   await userEvent.type(screen.getByLabelText('Address'), '100 Feet Road')
   await userEvent.type(screen.getByLabelText(/price/i), '40')
   await userEvent.type(screen.getByLabelText('Bays'), '12')
-  await userEvent.type(screen.getByLabelText('Latitude'), '12.5')
-  await userEvent.type(screen.getByLabelText('Longitude'), '77.25')
 }
 
 afterEach(() => apiMock.mockReset())
 
-test('latitude and longitude can be entered directly', async () => {
+test('picking a point fills latitude and longitude', async () => {
   show('/admin/lots/new')
-  await userEvent.type(screen.getByLabelText('Latitude'), '12.5')
-  await userEvent.type(screen.getByLabelText('Longitude'), '77.25')
+  await userEvent.click(screen.getByRole('button', { name: /pick on map/i }))
   expect(screen.getByLabelText('Latitude')).toHaveValue(12.5)
   expect(screen.getByLabelText('Longitude')).toHaveValue(77.25)
 })
@@ -86,6 +91,7 @@ test('save sends latitude and longitude as numbers', async () => {
   apiMock.mockResolvedValue(lot)
   show('/admin/lots/new')
   await fillNew()
+  await userEvent.click(screen.getByRole('button', { name: /pick on map/i }))
   await userEvent.click(screen.getByRole('button', { name: /save/i }))
   await waitFor(() =>
     expect(apiMock).toHaveBeenCalledWith('/api/lots', {

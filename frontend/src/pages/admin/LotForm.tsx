@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import FormField from '@/components/FormField'
+import LocationPicker from '@/components/lots/LocationPicker'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
@@ -53,6 +54,10 @@ export default function LotForm() {
   const [errors, setErrors] = useState<Form>(blank)
   const [serverError, setServerError] = useState('')
   const [busy, setBusy] = useState(false)
+  const point =
+    form.latitude && form.longitude
+      ? { lat: Number(form.latitude), lng: Number(form.longitude) }
+      : null
 
   useEffect(() => {
     if (!id) return
@@ -111,6 +116,17 @@ export default function LotForm() {
             </FormField>
           </div>
         ))}
+        <div className="md:col-span-2">
+          <LocationPicker
+            value={point}
+            onChange={({ lat, lng }) =>
+              setForm({ ...form, latitude: lat.toFixed(6), longitude: lng.toFixed(6) })
+            }
+          />
+          <p className="mt-2 text-sm text-ink-2">
+            Click the map to place the lot, or drag the pin.
+          </p>
+        </div>
         {id && (
           <p className="text-sm text-ink-2 md:col-span-2">
             Shrinking removes free bays from the end only.

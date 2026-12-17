@@ -1,5 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { DivIcon, LeafletEventHandlerFnMap } from 'leaflet'
+import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { api } from '@/lib/api'
 import { notify } from '@/lib/notify'
@@ -11,6 +13,30 @@ vi.mock('@/lib/api', async (original) => ({
   api: vi.fn(),
 }))
 vi.mock('@/lib/notify', () => ({ notify: vi.fn() }))
+// jsdom cannot draw a map, so each pin becomes a plain div that reports its state.
+vi.mock('react-leaflet', () => ({
+  MapContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  TileLayer: () => null,
+  CircleMarker: () => null,
+  useMap: () => ({ fitBounds: () => {} }),
+  Marker: ({
+    icon,
+    title,
+    eventHandlers,
+  }: {
+    icon: DivIcon
+    title: string
+    eventHandlers: LeafletEventHandlerFnMap
+  }) => (
+    <div
+      data-testid="pin"
+      data-title={title}
+      data-hovered={String(String(icon.options.className).includes('is-hovered'))}
+      onClick={() => eventHandlers.click?.({} as never)}
+      onMouseEnter={() => eventHandlers.mouseover?.({} as never)}
+    />
+  ),
+}))
 const apiMock = vi.mocked(api)
 
 const lot = (id: number, name: string, latitude: number | null = 12.97): Lot => ({
@@ -34,6 +60,8 @@ function renderAt(path = '/lots') {
   return router
 }
 
+const pins = () => screen.queryAllByTestId('pin')
+
 beforeEach(() =>
   apiMock.mockResolvedValue([
     lot(1, 'City Centre'),
@@ -46,16 +74,26 @@ afterEach(() => {
   vi.mocked(notify).mockReset()
 })
 
-test('search filters the lot list', async () => {
+test('search filters the list and the pins together', async () => {
   renderAt()
   await screen.findByRole('button', { name: /market square/i })
   await userEvent.type(screen.getByLabelText(/area, lot or pin code/i), 'market')
   expect(screen.getAllByRole('button', { name: /road, bengaluru/i })).toHaveLength(1)
+  expect(pins()).toHaveLength(1)
+  expect(pins()[0]).toHaveAttribute('data-title', 'Market Square')
 })
 
-test('selecting a lot row updates the URL', async () => {
+test('hovering a row highlights its pin', async () => {
+  renderAt()
+  await userEvent.hover(await screen.findByRole('button', { name: /railway station/i }))
+  const pin = pins().find((p) => p.dataset.title === 'Railway Station')
+  expect(pin).toHaveAttribute('data-hovered', 'true')
+})
+
+test('clicking a pin selects the lot', async () => {
   const router = renderAt()
-  await userEvent.click(await screen.findByRole('button', { name: /market square/i }))
+  await screen.findByRole('button', { name: /market square/i })
+  await userEvent.click(pins().find((p) => p.dataset.title === 'Market Square')!)
   await waitFor(() => expect(router.state.location.search).toContain('lot=3'))
 })
 
@@ -77,10 +115,11 @@ test('denied location shows a message and keeps the order', async () => {
   vi.unstubAllGlobals()
 })
 
-test('lot without coordinates is still listed', async () => {
+test('lot without coordinates is listed but has no pin', async () => {
   apiMock.mockResolvedValue([lot(1, 'City Centre'), lot(9, 'Old Lot', null)])
   renderAt()
   expect(await screen.findByRole('button', { name: /old lot/i })).toBeInTheDocument()
+  expect(pins().map((p) => p.dataset.title)).toEqual(['City Centre'])
 })
 
 test('empty search result shows Clear search', async () => {
