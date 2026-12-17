@@ -15,7 +15,6 @@ const Users = lazy(() => import('@/pages/admin/Users'))
 const BrowseLots = lazy(() => import('@/pages/BrowseLots'))
 const Dashboard = lazy(() => import('@/pages/user/Dashboard'))
 const History = lazy(() => import('@/pages/user/History'))
-const Styleguide = lazy(() => import('@/pages/Styleguide'))
 
 const guest = (page: ReactNode) => <GuestOnly>{page}</GuestOnly>
 const admin = (page: ReactNode) => <RequireRole role="admin">{page}</RequireRole>
@@ -44,8 +43,6 @@ export const routes: RouteObject[] = [
       // Anyone can browse lots; booking asks for a login.
       { path: '/lots', element: <BrowseLots /> },
       { path: '/history', element: user(<History />) },
-      // The style guide exists only in development builds.
-      ...(import.meta.env.DEV ? [{ path: '/styleguide', element: <Styleguide /> }] : []),
       { path: '*', element: <NotFound /> },
     ],
   },
