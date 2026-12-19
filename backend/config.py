@@ -6,6 +6,17 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
+def database_url(url):
+    # Render and Heroku hand out postgres:// URLs; SQLAlchemy needs a dialect name
+    # and we use the psycopg 3 driver.
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
 DEFAULT_ADMIN_PASSWORD = "change-me-admin"
 DEFAULT_JWT_SECRET = "dev-only-jwt-secret-replace-me-in-production-0123456789"
 
@@ -14,7 +25,9 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev")
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", DEFAULT_JWT_SECRET)
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=24)
-    SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///parkease.db")
+    SQLALCHEMY_DATABASE_URI = database_url(os.environ.get("DATABASE_URL", "sqlite:///parkease.db"))
+    # Drop dead connections (managed Postgres closes idle ones) instead of erroring.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
     FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173")
 
     ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
