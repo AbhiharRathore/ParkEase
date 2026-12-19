@@ -1,4 +1,5 @@
 import pytest
+from conftest import fresh_database
 
 from app import create_app
 from models import ParkingLot, ParkingSpot, Reservation, db
@@ -8,7 +9,7 @@ from routes.reservations import PLATE
 @pytest.fixture
 def seeded(tmp_path):
     # A fresh file database built only by the seed command (which runs the migrations).
-    app = create_app("test", SQLALCHEMY_DATABASE_URI=f"sqlite:///{tmp_path / 'seed.db'}")
+    app = create_app("test", SQLALCHEMY_DATABASE_URI=fresh_database(tmp_path, "seed"))
     result = app.test_cli_runner().invoke(args=["seed"])
     assert result.exit_code == 0, result.output
     with app.app_context():

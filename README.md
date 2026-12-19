@@ -43,7 +43,7 @@ Render asks for a real admin password when you deploy.
 | --- | --- |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, shadcn/ui, React Router, Leaflet, Chart.js |
 | Backend | Flask 3, Flask-SQLAlchemy, Flask-Migrate, Flask-JWT-Extended, Flask-Limiter, Celery, gunicorn |
-| Database | SQLite by default (any SQLAlchemy URL works through `DATABASE_URL`), optional Redis |
+| Database | PostgreSQL in Docker and production, SQLite for quick local runs (set by `DATABASE_URL`), optional Redis |
 | Tests | pytest, Vitest, Testing Library |
 | CI / deploy | GitHub Actions (ruff, pytest, ESLint, Prettier, Vitest, build), Render |
 
@@ -63,7 +63,23 @@ Redis is optional: without `REDIS_URL` the app runs with no cache and runs jobs 
   `backend/tests/test_reservations.py`.
 - **Errors:** every error is JSON shaped as `{ "error": "message" }` with the matching status code.
 
-## Run it locally
+## Run it with Docker
+
+The whole stack (PostgreSQL, Redis, the API, a Celery worker and scheduler, the React app and a mail
+catcher) starts with one command:
+
+```bash
+docker compose up --build
+```
+
+- App: http://localhost:8080 (nginx serves the React build and forwards `/api` to Flask)
+- API: http://localhost:5000/api/health
+- Emails sent by the Celery jobs: http://localhost:8025 (Mailpit)
+
+The admin password is `admin12345` unless you set `ADMIN_PASSWORD` before starting.
+`docker compose down -v` stops everything and deletes the database volume.
+
+## Run it locally without Docker
 
 You need Python 3.12+ and Node 20+.
 
@@ -95,6 +111,8 @@ npm run dev                     # http://localhost:5173, proxies /api to the bac
 
 ```bash
 cd backend && pytest -q && ruff check .
+# same suite on PostgreSQL (the database is wiped):
+TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/parkease_test pytest -q
 cd frontend && npm test && npm run lint && npm run build
 ```
 

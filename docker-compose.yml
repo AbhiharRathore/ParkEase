@@ -1,0 +1,63 @@
+# Whole stack on one machine: docker compose up --build
+# App: http://localhost:8080   Emails sent by Celery jobs: http://localhost:8025
+
+x-backend: &backend
+  build: ./backend
+  environment:
+    APP_ENV: development
+    DATABASE_URL: postgresql://parkease:parkease@db:5432/parkease
+    REDIS_URL: redis://redis:6379/0
+    FRONTEND_ORIGIN: http://localhost:8080
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+    MAIL_SERVER: mail
+    MAIL_PORT: "1025"
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: parkease
+      POSTGRES_PASSWORD: parkease
+      POSTGRES_DB: parkease
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parkease"]
+      interval: 2s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+
+  api:
+    <<: *backend
+    ports:
+      - "5000:5000"
+
+  worker:
+    <<: *backend
+    command: celery -A app.celery worker --loglevel=info
+
+  beat:
+    <<: *backend
+    command: celery -A app.celery beat --loglevel=info --schedule /tmp/celerybeat-schedule
+
+  web:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
